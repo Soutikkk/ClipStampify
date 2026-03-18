@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Upload an MP4 video and add a custom text watermark overlay using this simple tool." />
+    <title>Video Watermarker</title>
+    <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+<div class="container">
+    <h1>Video Watermarker</h1>
+    <p class="subtitle">Add a text watermark to your video in seconds</p>
+
+    <form id="uploadForm">
+        <!-- File upload -->
+        <div class="form-group">
+            <label for="videoFile">Upload Video (MP4)</label>
+            <div class="file-input-wrapper" id="dropZone">
+                <div class="file-icon">🎬</div>
+                <p>Click or drag & drop your MP4 file here</p>
+                <input type="file" id="videoFile" name="video" accept=".mp4" />
+            </div>
+            <div class="file-name" id="fileName"></div>
+        </div>
+
+        <!-- Watermark text -->
+        <div class="form-group">
+            <label for="watermarkText">Watermark Text</label>
+            <input
+                type="text"
+                id="watermarkText"
+                name="watermark"
+                placeholder="e.g. © My Channel"
+                maxlength="80"
+            />
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" class="btn" id="submitBtn">
+            ⚡ Add Watermark
+        </button>
+    </form>
+
+    <!-- Loader -->
+    <div class="loader-wrapper" id="loader">
+        <div class="spinner"></div>
+        <p class="loader-text">Processing your video… hang tight!</p>
+    </div>
+
+    <!-- Error -->
+    <div class="error-msg" id="errorMsg"></div>
+
+    <!-- Download result -->
+    <div class="result" id="result">
+        <p>✅ Watermark added successfully!</p>
+        <a id="downloadLink" href="#" download>⬇ Download Video</a>
+    </div>
+</div>
+
+<script>
+    const form       = document.getElementById('uploadForm');
+    const fileInput  = document.getElementById('videoFile');
+    const fileNameEl = document.getElementById('fileName');
+    const submitBtn  = document.getElementById('submitBtn');
+    const loader     = document.getElementById('loader');
+    const errorMsg   = document.getElementById('errorMsg');
+    const result     = document.getElementById('result');
+    const downloadLink = document.getElementById('downloadLink');
+    const dropZone   = document.getElementById('dropZone');
+
+    // Show selected file name
+    fileInput.addEventListener('change', () => {
+        fileNameEl.textContent = fileInput.files.length
+            ? `📄 ${fileInput.files[0].name}`
+            : '';
+    });
+
+    // Drag-and-drop visual feedback
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = 'rgba(167,139,250,0.8)';
+        dropZone.style.background  = 'rgba(120,80,255,0.1)';
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+        dropZone.style.borderColor = '';
+        dropZone.style.background  = '';
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = '';
+        dropZone.style.background  = '';
+        if (e.dataTransfer.files.length) {
+            fileInput.files = e.dataTransfer.files;
+            fileNameEl.textContent = `📄 ${e.dataTransfer.files[0].name}`;
+        }
+    });
+
+    // Helper: reset UI
+    function resetUI() {
+        errorMsg.classList.remove('active');
+        result.classList.remove('active');
+    }
+
+    // Helper: show error
+    function showError(msg) {
+        errorMsg.textContent = msg;
+        errorMsg.classList.add('active');
+    }
+
+    // Form submission
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        resetUI();
+
+        const videoFile     = fileInput.files[0];
+        const watermarkText = document.getElementById('watermarkText').value.trim();
+
+        // Client-side validation
+        if (!videoFile) {
+            showError('Please select a video file.');
+            return;
+        }
+
+        if (!videoFile.name.toLowerCase().endsWith('.mp4')) {
+            showError('Only MP4 files are allowed.');
+            return;
+        }
+
+        if (!watermarkText) {
+            showError('Please enter watermark text.');
+            return;
+        }
+
+        // Build form data
+        const formData = new FormData();
+        formData.append('video', videoFile);
+        formData.append('watermark', watermarkText);
+
+        // Show loading state
+        submitBtn.disabled = true;
+        loader.classList.add('active');
+
+        try {
+            const response = await fetch('/upload', {
+                method: 'POST',
+                body: formData,
+            });
+
+            const data = await response.json();
+
+            if (!response.ok || data.error) {
+                showError(data.error || 'Something went wrong.');
+                return;
+            }
+
+            // Show download link
+            downloadLink.href = `/download/${data.filename}`;
+            result.classList.add('active');
+
+        } catch (err) {
+            showError('Network error. Please try again.');
+        } finally {
+            submitBtn.disabled = false;
+            loader.classList.remove('active');
+        }
+    });
+</script>
+
+</body>
+</html>
